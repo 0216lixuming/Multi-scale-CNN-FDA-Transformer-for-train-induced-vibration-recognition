@@ -1,0 +1,125 @@
+data:
+  root_dir: ../../data
+  sampling_rate: 512
+  file_pattern:
+    signal_ext: .txt
+    label_ext: .xlsx
+  label_columns:
+    direction: 12
+preprocessing:
+  window_size: 1024
+  hop_size: 256
+  iou_threshold: 0.5
+  normalization: zscore
+  cache_preprocessed: true
+features:
+  fft:
+    n_fft: 1024
+  stft:
+    n_fft: 256
+    hop_length: 32
+    win_length: 256
+  freq_prior:
+    low_hz: 30
+    high_hz: 100
+  handcrafted_dim: 16
+dataset:
+  split_ratio:
+    train: 0.7
+    val: 0.15
+    test: 0.15
+  split_method: event_grouped
+  augmentation:
+    enabled: true
+    gaussian_noise_snr:
+    - 20
+    - 40
+    time_shift_max: 256
+    amplitude_scale:
+    - 0.8
+    - 1.2
+    time_stretch:
+    - 0.9
+    - 1.1
+    freq_mask_max_width: 20
+    mixup_alpha: 0.2
+    oversample_positive: 5
+  num_workers: 2
+  pin_memory: true
+model:
+  name: MSFreqAttnTransformer
+  mscnn:
+    kernel_sizes:
+    - 3
+    - 7
+    - 15
+    - 31
+    out_channels: 32
+    fused_channels: 64
+    pool_size: 8
+  freq_attention:
+    reduction_ratio: 4
+    prior_weight: 2.0
+    learnable_alpha: true
+    version: v4
+  transformer:
+    d_model: 64
+    nhead: 8
+    num_layers: 4
+    dim_feedforward: 256
+    dropout: 0.1
+    use_cls_token: true
+  classifier:
+    hidden_dims:
+    - 256
+    - 64
+    dropout:
+    - 0.3
+    - 0.2
+    num_classes: 1
+  multitask:
+    enabled: true
+    direction_classes: 3
+training:
+  epochs: 100
+  batch_size: 256
+  optimizer:
+    type: AdamW
+    lr: 0.001
+    weight_decay: 0.0001
+  scheduler:
+    type: CosineAnnealingWarmRestarts
+    T_0: 10
+    T_mult: 2
+    warmup_epochs: 5
+  loss:
+    focal_gamma: 2.0
+    focal_alpha: 0.75
+    dice_weight: 0.3
+    center_weight: 0.01
+    direction_weight: 0.2
+  label_smoothing: 0.05
+  gradient_clip: 1.0
+  early_stopping:
+    patience: 15
+    monitor: val_f1
+  swa:
+    enabled: false
+    start_epoch: 80
+pretraining:
+  enabled: true
+  method: masked_signal_modeling
+  mask_ratio: 0.4
+  epochs: 30
+  batch_size: 512
+  lr: 0.0005
+  max_samples: 999999
+inference:
+  threshold: 0.98
+  median_filter_size: 5
+  gaussian_sigma: 2.0
+  merge_gap_sec: 0.5
+  min_duration_sec: 3.0
+  boundary_extend_sec: 0.5
+device: auto
+seed: 42
